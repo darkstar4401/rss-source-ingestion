@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rss-source-ingestion"
+version = "0.1.0"
+description = "Bounded one-shot RSS/Atom ingestion into SQLite"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["feedparser==6.0.14", "httpx==0.28.1"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10", "PyYAML>=6,<7", "kubernetes-validate>=1.31,<2"]
+
+[project.scripts]
+rss-ingest = "rss_ingest:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

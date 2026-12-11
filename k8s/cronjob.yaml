@@ -1,0 +1,90 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rss-sources
+data:
+  sources.json: |
+    [
+      {"id":"python-blog","url":"https://blog.python.org/feeds/posts/default?alt=rss"}
+    ]
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: rss-state
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: rss-ingestion
+spec:
+  schedule: "*/30 * * * *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 600
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          terminationGracePeriodSeconds: 20
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: ingest
+              # Replace with your reviewed image, preferably pinned by digest.
+              image: REPLACE_WITH_YOUR_REGISTRY/rss-source-ingestion:REPLACE_WITH_TAG
+              imagePullPolicy: IfNotPresent
+              args:
+                - --sources
+                - /config/sources.json
+                - --state
+                - /state/feeds.sqlite
+                - --timeout
+                - "10"
+                - --deadline
+                - "60"
+                - --max-bytes
+                - "2097152"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 64Mi
+                limits:
+                  cpu: "1"
+                  memory: 256Mi
+              volumeMounts:
+                - name: sources
+                  mountPath: /config
+                  readOnly: true
+                - name: state
+                  mountPath: /state
+          volumes:
+            - name: sources
+              configMap:
+                name: rss-sources
+            - name: state
+              persistentVolumeClaim:
+                claimName: rss-state

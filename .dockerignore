@@ -1,0 +1,8 @@
+# Allowlist build context: never ship local state or registries.
+**
+!Dockerfile
+!pyproject.toml
+!README.md
+!src/
+!src/rss_ingest/
+!src/rss_ingest/*.py
